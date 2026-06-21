@@ -1,0 +1,29 @@
+# lodestar-brain configuration. Copy to `lodestar.yaml` and edit.
+# Relative paths resolve against the directory holding this file.
+
+# REQUIRED: the folder of markdown notes to reason over.
+corpus_dir: ./notes
+
+# Where lodestar writes its output (graph, agenda, reports). Default: ./.lodestar
+state_dir: ./.lodestar
+
+# Retrieval backend used by the (optional) query log and search.
+#   bm25   — pure-Python, zero dependencies (default)
+#   ollama — local embeddings + optional reranker (needs the `ollama` extra)
+retrieval:
+  backend: bm25
+
+# OPTIONAL: priority topics steer the roadmap toward what you care about.
+# Omit this whole block for pure "curiosity mode" (graph-shape only).
+priority_topics:
+  - name: "Example Project"
+    domains: [project-x]   # corpus folder name(s)
+    weight: 1.0
+
+# Folders that hold DATA, not knowledge to grow (people records, logs, media).
+# Excluded from growth goals. Default: none.
+data_domains: []
+
+# Folders that are tooling / scaffolding / meta. Excluded from goals.
+# Default: none.
+machinery_domains: []

@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lodestar-brain"
+version = "0.1.0.dev0"
+description = "A self-directing second brain for your markdown notes: builds a knowledge graph and hands you a ranked agenda of what to grow, bridge, and fix next."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Trashpanda62" }]
+keywords = [
+    "obsidian",
+    "markdown",
+    "knowledge-graph",
+    "pkm",
+    "second-brain",
+    "zettelkasten",
+    "note-taking",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Topic :: Office/Business",
+]
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+ollama = ["requests>=2.28"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+lodestar = "lodestar_brain.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Trashpanda62/lodestar-brain"
+Repository = "https://github.com/Trashpanda62/lodestar-brain"
+Issues = "https://github.com/Trashpanda62/lodestar-brain/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lodestar_brain"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

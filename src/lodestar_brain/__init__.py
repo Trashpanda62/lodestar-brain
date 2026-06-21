@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The lodestar-brain authors.
+"""lodestar-brain — a self-directing second brain over your markdown notes.
+
+Reads any folder of Markdown, builds a knowledge graph, and derives a ranked
+agenda of what to grow, bridge, and fix next. Execution is bring-your-own: the
+output is the agenda, which you (or your own LLM) act on.
+
+Public surface (grows slice by slice):
+    LodestarConfig, load_config   — configuration
+    Corpus, Note, load_corpus     — the markdown corpus
+"""
+from __future__ import annotations
+
+__version__ = "0.1.0.dev0"
+
+from .config import (
+    ConfigError,
+    LodestarConfig,
+    PriorityTopic,
+    RetrievalConfig,
+    find_config,
+    from_dict,
+    load_config,
+)
+from .corpus import Corpus, Note, load_corpus, parse_frontmatter, parse_wikilinks
+
+__all__ = [
+    "__version__",
+    # config
+    "LodestarConfig",
+    "PriorityTopic",
+    "RetrievalConfig",
+    "ConfigError",
+    "load_config",
+    "find_config",
+    "from_dict",
+    # corpus
+    "Corpus",
+    "Note",
+    "load_corpus",
+    "parse_frontmatter",
+    "parse_wikilinks",
+]
