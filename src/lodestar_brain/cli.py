@@ -19,6 +19,7 @@ from .corpus import load_corpus
 from .graph import analyze, build_graph, render_report
 from .insight import compute_insights, render_insights
 from .retrieval import BM25Retriever
+from .roadmap import derive, render_agenda
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
@@ -122,6 +123,37 @@ def _cmd_insights(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_roadmap(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    corpus = load_corpus(config)
+    graph = build_graph(corpus, data_domains=config.data_domains)
+    report = analyze(graph, data_domains=config.data_domains)
+    insights = compute_insights(report, corpus, today=date.today(),
+                                data_domains=config.data_domains)
+    goals = derive(graph, data_domains=config.data_domains,
+                   machinery_domains=config.machinery_domains,
+                   priority_topics=config.priority_topics)
+    curiosity_mode = not config.priority_topics
+    config.state_dir.mkdir(parents=True, exist_ok=True)
+    json_path = config.state_dir / "roadmap.json"
+    agenda_path = config.state_dir / "AGENDA.md"
+    json_path.write_text(json.dumps({"goals": goals}, indent=2, ensure_ascii=False), encoding="utf-8")
+    agenda_path.write_text(
+        render_agenda(goals, insights, top=args.top, curiosity_mode=curiosity_mode),
+        encoding="utf-8")
+    by_type = Counter(g["type"] for g in goals)
+    print(f"{len(goals)} goals — " + " · ".join(f"{t} {c}" for t, c in sorted(by_type.items()))
+          + (" · curiosity mode" if curiosity_mode else ""))
+    for g in goals[:8]:
+        print(f"  [{g['priority']:6.1f}] {g['title']}")
+    print(f"wrote {agenda_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lodestar",
@@ -162,6 +194,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to lodestar.yaml (default: search cwd and parents)",
     )
     insights.set_defaults(func=_cmd_insights)
+
+    roadmap = sub.add_parser("roadmap", help="derive the ranked agenda + write AGENDA.md (L8)")
+    roadmap.add_argument("--top", type=int, default=None, help="cap goals shown in AGENDA.md")
+    roadmap.add_argument(
+        "-c", "--config", default=None,
+        help="path to lodestar.yaml (default: search cwd and parents)",
+    )
+    roadmap.set_defaults(func=_cmd_roadmap)
     return parser
 
 

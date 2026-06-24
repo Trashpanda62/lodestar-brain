@@ -27,6 +27,7 @@ from .corpus import Corpus, Note, load_corpus, parse_frontmatter, parse_wikilink
 from .graph import Graph, analyze, build_graph, render_report
 from .insight import compute_insights, render_insights
 from .retrieval import BM25Retriever, Result, Retriever, tokenize
+from .roadmap import derive, prioritize, render_agenda, suggested_steps
 
 __all__ = [
     "__version__",
@@ -57,4 +58,9 @@ __all__ = [
     # insight (L6) + renderer (L7)
     "compute_insights",
     "render_insights",
+    # roadmap (L8)
+    "derive",
+    "prioritize",
+    "suggested_steps",
+    "render_agenda",
 ]
