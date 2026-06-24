@@ -13,11 +13,9 @@ attention*.
 > self-directing roadmap (L8) — is complete and runs over any folder of Markdown.
 
 ```bash
-pip install git+https://github.com/Trashpanda62/lodestar-brain
+pip install lodestar-brain
 lodestar demo            # see it work on a bundled sample vault — zero setup
 ```
-
-*(Not on PyPI yet — install from source as above. A PyPI release is planned.)*
 
 ## What it is (and isn't)
 
@@ -48,10 +46,10 @@ release: it needs weeks of real usage data before it does anything.)*
 ## Install
 
 ```bash
-pip install git+https://github.com/Trashpanda62/lodestar-brain
+pip install lodestar-brain
 ```
 
-Pure-Python; the only runtime dependency is PyYAML. (PyPI release planned.)
+Pure-Python; the only runtime dependency is PyYAML.
 
 ## Quickstart
 

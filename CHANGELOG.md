@@ -7,7 +7,7 @@ uses [Semantic Versioning](https://semver.org/).
 ## [0.1.0] — 2026-06-24
 
 First public release: the self-thinking core (L4 → L6 → L8) over any folder of
-Markdown notes.
+Markdown notes. On PyPI: `pip install lodestar-brain`.
 
 ### Added
 - **Config** (`lodestar.yaml`): corpus/state dirs, retrieval backend, flat
