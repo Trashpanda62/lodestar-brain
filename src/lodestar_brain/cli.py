@@ -23,7 +23,8 @@ from .graph import analyze, build_graph, render_report
 from .insight import compute_insights, render_insights
 from .pipeline import analyze_vault, write_outputs
 from .retrieval import BM25Retriever
-from .roadmap import derive, render_agenda
+from .roadmap import derive, domain_metrics, render_agenda
+from . import outcome, self_tune
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
@@ -176,13 +177,72 @@ def _cmd_run(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"config error: {exc}", file=sys.stderr)
         return 2
-    analysis = analyze_vault(config)
+    overrides = self_tune.load_overrides(config.state_dir)
+    analysis = analyze_vault(config, weight_overrides=overrides)
+    metrics = domain_metrics(analysis.graph)
+
+    # L9 — attribute the PRIOR run's agenda against the current graph ("did it pay off?")
+    prev = outcome.last_snapshot(config.state_dir)
+    if prev is not None and prev.get("goals"):
+        per_goal, by_type = outcome.attribute(prev, metrics, analysis.graph.dom_edges)
+        totals = {"notes": len(analysis.graph.by_path), "edges": analysis.graph.edge_count,
+                  "orphans": analysis.report["totals"]["orphans"]}
+        summary = outcome.summarize(prev, per_goal, by_type, totals)
+        acted, ignored = summary["acted_on"], summary["ignored"]
+        print(f"since last run ({summary['since']}): "
+              f"acted on {len(acted)}/{len(per_goal)} prior goals"
+              + (f" · {summary['action_rate']:.0%} action rate" if summary["action_rate"] is not None else ""))
+        for r in acted[:6]:
+            print(f"  ✓ {r['id']} — {r['detail']}")
+        if ignored:
+            print(f"  ({len(ignored)} not acted on: " + ", ".join(r["id"] for r in ignored[:4])
+                  + (" …" if len(ignored) > 4 else "") + ")")
+
     written = write_outputs(config, analysis, top=args.top)
+    # snapshot THIS run's agenda for the next run to grade
+    snap = outcome.build_snapshot(analysis.goals, metrics, analysis.graph, date.today().isoformat())
+    outcome.append_snapshot(config.state_dir, snap)
+
     t = analysis.report["totals"]
     print(f"notes {t['notes']} · links {t['edges']} · orphans {t['orphans']} · "
           f"clusters {t['communities']} · domains {t['domains']}")
     _print_agenda_summary(analysis)
+    if overrides:
+        print("self-tune: weight overrides active — " +
+              ", ".join(f"{k}={v}" for k, v in sorted(overrides.items())))
     print(f"wrote {written['AGENDA.md']}")
+    return 0
+
+
+def _cmd_tune(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    if args.reset:
+        self_tune.reset(config.state_dir)
+        print("self-tune: overrides reset to defaults")
+        return 0
+    overrides = self_tune.load_overrides(config.state_dir)
+    history = outcome.load_history(config.state_dir)
+    proposals, basis = self_tune.compute_proposals(history, overrides)
+    if basis["status"] == "skipped_no_signal":
+        print(f"self-tune: no signal yet — {basis.get('note', '')}")
+        print(f"  ({len(history)} run(s) recorded; run `lodestar run` across a few sessions as you act on the agenda)")
+        return 0
+    if not proposals:
+        print(f"self-tune: no change — every goal type is acted on near the average "
+              f"({basis['mean_action_rate']:.0%})")
+        return 0
+    print(f"self-tune proposals (mean action rate {basis['mean_action_rate']:.0%}):")
+    for p in proposals:
+        print(f"  {p['type']}: {p['from']} → {p['to']}  ({p['reason']})")
+    if args.apply:
+        self_tune.apply_proposals(config.state_dir, proposals, overrides)
+        print("applied → weights take effect on the next `lodestar run`")
+    else:
+        print("re-run with --apply to adopt (gated; nothing changed)")
     return 0
 
 
@@ -263,6 +323,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     demo = sub.add_parser("demo", help="run over the bundled sample vault (zero setup)")
     demo.set_defaults(func=_cmd_demo)
+
+    tune = sub.add_parser("tune", help="L9: self-tune category weights from what you act on")
+    tune.add_argument("--apply", action="store_true", help="adopt the proposed weight changes (gated)")
+    tune.add_argument("--reset", action="store_true", help="clear all weight overrides")
+    tune.add_argument(
+        "-c", "--config", default=None,
+        help="path to lodestar.yaml (default: search cwd and parents)",
+    )
+    tune.set_defaults(func=_cmd_tune)
     return parser
 
 

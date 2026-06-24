@@ -4,6 +4,23 @@ All notable changes to lodestar-brain are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/); this project
 uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-06-24
+
+### Added
+- **L9 — self-improving.** Each `lodestar run` snapshots the agenda it proposed
+  (`<state_dir>/history.jsonl`); the next run compares the new graph to that
+  snapshot and attributes an outcome to every prior goal — did the domain grow,
+  did the bridge get built, did the orphans get wired in. `lodestar run` now prints
+  a "since last run" digest of what you acted on.
+- **`lodestar tune`** — reads the revealed preference (which goal *types* you act
+  on) and proposes bounded, gated adjustments to the roadmap's category weights.
+  ±0.1/weight/apply, clamped [0.1, 2.0], guarded against thin data; nothing changes
+  until `--apply`; `--reset` clears overrides. Needs ≥2 runs with edits between them.
+
+### Changed
+- The deferred-features list drops "outcome-calibrated self-tuning" (now shipped as
+  the snapshot-based L9 above). A typed-relationship layer remains deferred.
+
 ## [0.1.0] — 2026-06-24
 
 First public release: the self-thinking core (L4 → L6 → L8) over any folder of

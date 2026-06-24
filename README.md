@@ -38,10 +38,25 @@ lodestar-brain ships the **self-thinking** layers of a knowledge graph:
 | L4 — relate | builds the link graph: hubs, clusters, orphans, cross-domain bridge gaps | `lodestar graph` |
 | L6 — notice | surfaces emergent observations (synthesis candidates, aging hubs, stalled questions) | `lodestar insights` |
 | L8 — direct | derives + ranks its own agenda of what to grow/connect/fix next | `lodestar roadmap` |
+| L9 — improve | grades whether you acted on past agendas, and self-tunes the weights toward what you do | `lodestar run` → `lodestar tune` |
 
-*(The retrieval substrate L1–L3 is bring-your-own — a zero-dependency BM25 ships
-as the default. The outcome-calibrated self-tuning rung L9 is deferred to a later
-release: it needs weeks of real usage data before it does anything.)*
+*(The retrieval substrate L1–L3 is bring-your-own — a zero-dependency BM25 ships as
+the default. A typed-relationship layer, for contradiction/supersession insights, is
+the main rung still deferred.)*
+
+### Self-improving (L9)
+
+Each `lodestar run` snapshots the agenda it proposed. The next run compares the new
+graph to that snapshot and tells you which goals you **acted on** — did that domain
+grow? did that bridge get built? Over a few runs, `lodestar tune` reads this revealed
+preference and proposes bounded, gated adjustments to the category weights, so the
+agenda leans toward the kind of work you actually do.
+
+```bash
+lodestar run         # …prints "since last run: acted on 3/5 prior goals · ✓ grew ml (+4 notes)"
+lodestar tune        # propose weight changes from what you act on (gated)
+lodestar tune --apply
+```
 
 ## Install
 

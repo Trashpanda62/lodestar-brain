@@ -30,8 +30,10 @@ class VaultAnalysis:
     curiosity_mode: bool
 
 
-def analyze_vault(config, *, today: date | None = None) -> VaultAnalysis:
-    """Run corpus → graph → insights → roadmap and return the results (no files written)."""
+def analyze_vault(config, *, today: date | None = None, weight_overrides=None) -> VaultAnalysis:
+    """Run corpus → graph → insights → roadmap and return the results (no files written).
+
+    ``weight_overrides`` (from L9 self-tuning) adjust the roadmap's category weights."""
     today = today or date.today()
     corpus = load_corpus(config)
     graph = build_graph(corpus, data_domains=config.data_domains)
@@ -40,7 +42,8 @@ def analyze_vault(config, *, today: date | None = None) -> VaultAnalysis:
     goals = derive(graph,
                    data_domains=config.data_domains,
                    machinery_domains=config.machinery_domains,
-                   priority_topics=config.priority_topics)
+                   priority_topics=config.priority_topics,
+                   weight_overrides=weight_overrides)
     return VaultAnalysis(corpus=corpus, graph=graph, report=report, insights=insights,
                          goals=goals, curiosity_mode=not config.priority_topics)
 

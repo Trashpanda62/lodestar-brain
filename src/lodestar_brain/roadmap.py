@@ -296,9 +296,28 @@ def prioritize(goals, params=PARAMS):
     return goals
 
 
+MIN_WEIGHT, MAX_WEIGHT = 0.1, 2.0
+
+
+def apply_weight_overrides(params, overrides):
+    """Return params with category_weights overridden (bounds-checked). For L9 self-tuning."""
+    if not overrides:
+        return params
+    out = dict(params)
+    cw = dict(params["category_weights"])
+    for key, val in overrides.items():
+        if key in cw and isinstance(val, (int, float)) and MIN_WEIGHT <= val <= MAX_WEIGHT:
+            cw[key] = round(float(val), 4)
+    out["category_weights"] = cw
+    return out
+
+
 def derive(graph, *, data_domains=frozenset(), machinery_domains=frozenset(),
-           priority_topics=(), params=PARAMS):
-    """Derive + rank the brain's knowledge agenda from the graph (+ optional priority topics)."""
+           priority_topics=(), weight_overrides=None, params=PARAMS):
+    """Derive + rank the brain's knowledge agenda from the graph (+ optional priority topics).
+
+    ``weight_overrides`` (from L9 self-tuning) adjust the per-type category weights."""
+    params = apply_weight_overrides(params, weight_overrides)
     exclude = set(data_domains) | set(machinery_domains)
     metrics = domain_metrics(graph)
     values = domain_values(metrics, exclude, params)

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lodestar-brain"
-version = "0.1.0"
+version = "0.2.0"
 description = "A self-directing second brain for your markdown notes: builds a knowledge graph and hands you a ranked agenda of what to grow, bridge, and fix next."
 readme = "README.md"
 requires-python = ">=3.9"

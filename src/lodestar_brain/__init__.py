@@ -12,7 +12,7 @@ Public surface (grows slice by slice):
 """
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .config import (
     ConfigError,
@@ -26,8 +26,10 @@ from .config import (
 from .corpus import Corpus, Note, load_corpus, parse_frontmatter, parse_wikilinks
 from .graph import Graph, analyze, build_graph, render_report
 from .insight import compute_insights, render_insights
+from .outcome import attribute, build_snapshot, summarize
 from .retrieval import BM25Retriever, Result, Retriever, tokenize
-from .roadmap import derive, prioritize, render_agenda, suggested_steps
+from .roadmap import apply_weight_overrides, derive, prioritize, render_agenda, suggested_steps
+from .self_tune import compute_proposals
 
 __all__ = [
     "__version__",
@@ -63,4 +65,10 @@ __all__ = [
     "prioritize",
     "suggested_steps",
     "render_agenda",
+    "apply_weight_overrides",
+    # outcome + self-tune (L9)
+    "build_snapshot",
+    "attribute",
+    "summarize",
+    "compute_proposals",
 ]
