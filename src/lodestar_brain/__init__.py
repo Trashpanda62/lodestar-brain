@@ -24,6 +24,7 @@ from .config import (
     load_config,
 )
 from .corpus import Corpus, Note, load_corpus, parse_frontmatter, parse_wikilinks
+from .graph import Graph, analyze, build_graph, render_report
 from .retrieval import BM25Retriever, Result, Retriever, tokenize
 
 __all__ = [
@@ -47,4 +48,9 @@ __all__ = [
     "Result",
     "BM25Retriever",
     "tokenize",
+    # graph (L4)
+    "Graph",
+    "build_graph",
+    "analyze",
+    "render_report",
 ]

@@ -8,12 +8,14 @@ S1 ships ``--version`` and ``info`` (load config + summarize the corpus). The
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections import Counter
 
 from . import __version__
 from .config import ConfigError, load_config
 from .corpus import load_corpus
+from .graph import analyze, build_graph, render_report
 from .retrieval import BM25Retriever
 
 
@@ -62,6 +64,37 @@ def _cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_graph(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    corpus = load_corpus(config)
+    graph = build_graph(corpus, data_domains=config.data_domains)
+    report = analyze(graph, top=args.top, data_domains=config.data_domains)
+    config.state_dir.mkdir(parents=True, exist_ok=True)
+    json_path = config.state_dir / "graph.json"
+    md_path = config.state_dir / "brain-map.md"
+    json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    md_path.write_text(render_report(report), encoding="utf-8")
+    t = report["totals"]
+    print(f"notes {t['notes']} · links {t['edges']} · orphans {t['orphans']} · "
+          f"dead {t['dead_links']} · clusters {t['communities']} · domains {t['domains']}")
+    if report["top_hubs_pagerank"]:
+        print(f"top hub:  {report['top_hubs_pagerank'][0]['title']}")
+    if report["top_brokers"]:
+        print(f"top broker: {report['top_brokers'][0]['title']}")
+    if report["domain_bridge_gaps"]:
+        g = report["domain_bridge_gaps"][0]
+        print(f"biggest gap: {g['a']} ↮ {g['b']} ({g['edges']} links)")
+    km = report["maintenance"]
+    print(f"knowledge debt: {km['knowledge_orphans']} orphans · {km['knowledge_dead_links']} dead links")
+    print(f"wrote {md_path}")
+    print(f"wrote {json_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lodestar",
@@ -87,10 +120,25 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to lodestar.yaml (default: search cwd and parents)",
     )
     search.set_defaults(func=_cmd_search)
+
+    graph = sub.add_parser("graph", help="compute the knowledge graph (the brain map)")
+    graph.add_argument("--top", type=int, default=25, help="hubs/brokers to keep (default: 25)")
+    graph.add_argument(
+        "-c", "--config", default=None,
+        help="path to lodestar.yaml (default: search cwd and parents)",
+    )
+    graph.set_defaults(func=_cmd_graph)
     return parser
 
 
 def main(argv=None) -> int:
+    # Make console output Unicode-safe on legacy code-page terminals (e.g. Windows
+    # cp1252) so report glyphs never crash the CLI.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     parser = build_parser()
     args = parser.parse_args(argv)
     func = getattr(args, "func", None)
