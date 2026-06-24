@@ -2,8 +2,9 @@
 # Copyright 2026 The lodestar-brain authors.
 """The ``lodestar`` command-line entry point.
 
-S1 ships ``--version`` and ``info`` (load config + summarize the corpus). The
-``graph`` / ``insights`` / ``roadmap`` / ``run`` commands land in later slices.
+Commands: ``info`` (summarize the corpus), ``search`` (BM25), ``graph`` (L4),
+``insights`` (L6), ``roadmap`` (L8 → AGENDA.md), ``run`` (the whole chain), and
+``demo`` (run over the bundled sample vault — zero setup).
 """
 from __future__ import annotations
 
@@ -12,12 +13,15 @@ import json
 import sys
 from collections import Counter
 from datetime import date
+from importlib import resources
+from pathlib import Path
 
 from . import __version__
-from .config import ConfigError, load_config
+from .config import ConfigError, PriorityTopic, from_dict, load_config
 from .corpus import load_corpus
 from .graph import analyze, build_graph, render_report
 from .insight import compute_insights, render_insights
+from .pipeline import analyze_vault, write_outputs
 from .retrieval import BM25Retriever
 from .roadmap import derive, render_agenda
 
@@ -154,6 +158,52 @@ def _cmd_roadmap(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_agenda_summary(analysis) -> None:
+    by_type = Counter(g["type"] for g in analysis.goals)
+    print(f"{len(analysis.goals)} goals — "
+          + " · ".join(f"{t} {c}" for t, c in sorted(by_type.items()))
+          + (" · curiosity mode" if analysis.curiosity_mode else ""))
+    for g in analysis.goals[:8]:
+        print(f"  [{g['priority']:6.1f}] {g['title']}")
+    ti = analysis.insights.get("totals", {})
+    print(f"insights: synthesis {ti.get('synthesis_candidates', 0)} · "
+          f"aging {ti.get('aging_authority', 0)} · stalled {ti.get('stalled_inquiry', 0)}")
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    analysis = analyze_vault(config)
+    written = write_outputs(config, analysis, top=args.top)
+    t = analysis.report["totals"]
+    print(f"notes {t['notes']} · links {t['edges']} · orphans {t['orphans']} · "
+          f"clusters {t['communities']} · domains {t['domains']}")
+    _print_agenda_summary(analysis)
+    print(f"wrote {written['AGENDA.md']}")
+    return 0
+
+
+def _cmd_demo(args: argparse.Namespace) -> int:
+    """Run the full chain over the bundled sample vault and print the agenda — zero setup."""
+    sample = resources.files("lodestar_brain").joinpath("sample", "notes")
+    corpus = load_corpus(corpus_dir=Path(str(sample)))
+    # the sample declares a 'journal' domain you "care about" so alignment fires
+    config = from_dict({"corpus_dir": str(sample), "state_dir": str(sample),
+                        "priority_topics": [{"name": "My current focus", "domains": ["journal"]}]},
+                       base_dir=Path(str(sample)).parent)
+    # build directly so we never write into package data
+    from .graph import build_graph as _bg
+    graph = _bg(corpus)
+    report = analyze(graph)
+    insights = compute_insights(report, corpus, today=date.today())
+    goals = derive(graph, priority_topics=config.priority_topics)
+    print(render_agenda(goals, insights, curiosity_mode=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lodestar",
@@ -202,6 +252,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to lodestar.yaml (default: search cwd and parents)",
     )
     roadmap.set_defaults(func=_cmd_roadmap)
+
+    run = sub.add_parser("run", help="run the whole chain (graph + insights + agenda)")
+    run.add_argument("--top", type=int, default=None, help="cap goals shown in AGENDA.md")
+    run.add_argument(
+        "-c", "--config", default=None,
+        help="path to lodestar.yaml (default: search cwd and parents)",
+    )
+    run.set_defaults(func=_cmd_run)
+
+    demo = sub.add_parser("demo", help="run over the bundled sample vault (zero setup)")
+    demo.set_defaults(func=_cmd_demo)
     return parser
 
 

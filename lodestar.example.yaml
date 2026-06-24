@@ -7,9 +7,10 @@ corpus_dir: ./notes
 # Where lodestar writes its output (graph, agenda, reports). Default: ./.lodestar
 state_dir: ./.lodestar
 
-# Retrieval backend used by the (optional) query log and search.
-#   bm25   — pure-Python, zero dependencies (default)
-#   ollama — local embeddings + optional reranker (needs the `ollama` extra)
+# Retrieval backend (used by `lodestar search`).
+#   bm25 — pure-Python, zero dependencies (the only built-in backend)
+# Bring your own (embeddings, a reranker, a vector DB) by implementing the
+# lodestar_brain.retrieval.Retriever protocol.
 retrieval:
   backend: bm25
 

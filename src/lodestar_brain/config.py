@@ -7,7 +7,7 @@ A project is described by a single ``lodestar.yaml``::
     corpus_dir: ./notes          # folder of markdown notes (required)
     state_dir: ./.lodestar       # where lodestar writes its output (default: ./.lodestar)
     retrieval:
-      backend: bm25              # bm25 (default, zero-dep) | ollama
+      backend: bm25              # bm25 (default, zero-dep)
     priority_topics:             # optional — omit for pure curiosity mode
       - name: "My Project"
         domains: [project-x]
@@ -28,7 +28,9 @@ import yaml
 
 DEFAULT_STATE_DIR = ".lodestar"
 DEFAULT_BACKEND = "bm25"
-SUPPORTED_BACKENDS = ("bm25", "ollama")
+# bm25 is the only built-in backend; bring your own by implementing the Retriever
+# protocol (lodestar_brain.retrieval.Retriever).
+SUPPORTED_BACKENDS = ("bm25",)
 CONFIG_FILENAMES = ("lodestar.yaml", "lodestar.yml")
 
 
@@ -188,8 +190,8 @@ def load_config(path: str | Path | None = None, *, require_corpus: bool = True) 
 
     If ``path`` is None, searches the cwd and its parents. Relative ``corpus_dir``
     / ``state_dir`` resolve against the config file's directory. Set
-    ``require_corpus=False`` to skip the "corpus folder exists" check (useful for
-    ``lodestar init`` before the corpus is populated).
+    ``require_corpus=False`` to skip the "corpus folder exists" check (useful when
+    validating a config before its corpus is populated).
     """
     if path is None:
         found = find_config()

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lodestar-brain"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "A self-directing second brain for your markdown notes: builds a knowledge graph and hands you a ranked agenda of what to grow, bridge, and fix next."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -39,8 +39,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ollama = ["requests>=2.28"]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "build>=1.0"]
 
 [project.scripts]
 lodestar = "lodestar_brain.cli:main"
@@ -51,6 +50,8 @@ Repository = "https://github.com/Trashpanda62/lodestar-brain"
 Issues = "https://github.com/Trashpanda62/lodestar-brain/issues"
 
 [tool.hatch.build.targets.wheel]
+# Non-Python files inside the package (the bundled sample vault under sample/) are
+# included automatically, so `lodestar demo` works after a plain pip install.
 packages = ["src/lodestar_brain"]
 
 [tool.pytest.ini_options]
