@@ -14,6 +14,7 @@ from collections import Counter
 from . import __version__
 from .config import ConfigError, load_config
 from .corpus import load_corpus
+from .retrieval import BM25Retriever
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
@@ -42,6 +43,25 @@ def _cmd_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_search(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    corpus = load_corpus(config)
+    results = BM25Retriever().index(corpus).search(args.query, k=args.k)
+    if not results:
+        print("no matches")
+        return 0
+    for r in results:
+        print(f"{r.rank:2}. [{r.score:7.3f}] {r.title}  ({r.domain})")
+        print(f"      {r.path}")
+        if r.snippet:
+            print(f"      {r.snippet}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lodestar",
@@ -58,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to lodestar.yaml (default: search cwd and parents)",
     )
     info.set_defaults(func=_cmd_info)
+
+    search = sub.add_parser("search", help="BM25 search over the corpus")
+    search.add_argument("query", help="search query")
+    search.add_argument("-k", type=int, default=5, help="number of results (default: 5)")
+    search.add_argument(
+        "-c", "--config", default=None,
+        help="path to lodestar.yaml (default: search cwd and parents)",
+    )
+    search.set_defaults(func=_cmd_search)
     return parser
 
 

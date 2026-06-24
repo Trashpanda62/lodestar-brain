@@ -24,6 +24,7 @@ from .config import (
     load_config,
 )
 from .corpus import Corpus, Note, load_corpus, parse_frontmatter, parse_wikilinks
+from .retrieval import BM25Retriever, Result, Retriever, tokenize
 
 __all__ = [
     "__version__",
@@ -41,4 +42,9 @@ __all__ = [
     "load_corpus",
     "parse_frontmatter",
     "parse_wikilinks",
+    # retrieval
+    "Retriever",
+    "Result",
+    "BM25Retriever",
+    "tokenize",
 ]
