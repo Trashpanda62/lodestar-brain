@@ -11,11 +11,13 @@ import argparse
 import json
 import sys
 from collections import Counter
+from datetime import date
 
 from . import __version__
 from .config import ConfigError, load_config
 from .corpus import load_corpus
 from .graph import analyze, build_graph, render_report
+from .insight import compute_insights, render_insights
 from .retrieval import BM25Retriever
 
 
@@ -95,6 +97,31 @@ def _cmd_graph(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_insights(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(f"config error: {exc}", file=sys.stderr)
+        return 2
+    corpus = load_corpus(config)
+    report = analyze(build_graph(corpus, data_domains=config.data_domains),
+                     data_domains=config.data_domains)
+    insights = compute_insights(report, corpus, today=date.today(),
+                                data_domains=config.data_domains)
+    config.state_dir.mkdir(parents=True, exist_ok=True)
+    json_path = config.state_dir / "insights.json"
+    md_path = config.state_dir / "insights.md"
+    json_path.write_text(json.dumps(insights, indent=2, ensure_ascii=False), encoding="utf-8")
+    md_path.write_text(render_insights(insights), encoding="utf-8")
+    t = insights["totals"]
+    print(f"synthesis-candidates {t['synthesis_candidates']} · "
+          f"aging-authority {t['aging_authority']} · stalled-inquiry {t['stalled_inquiry']}")
+    for s in insights["synthesis_candidates"][:5]:
+        print(f"  bridge: {s['a']} <-> {s['b']} ({s['edges']} links)")
+    print(f"wrote {md_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lodestar",
@@ -128,6 +155,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to lodestar.yaml (default: search cwd and parents)",
     )
     graph.set_defaults(func=_cmd_graph)
+
+    insights = sub.add_parser("insights", help="surface emergent observations (L6 digest)")
+    insights.add_argument(
+        "-c", "--config", default=None,
+        help="path to lodestar.yaml (default: search cwd and parents)",
+    )
+    insights.set_defaults(func=_cmd_insights)
     return parser
 
 

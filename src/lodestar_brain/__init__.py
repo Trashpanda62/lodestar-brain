@@ -25,6 +25,7 @@ from .config import (
 )
 from .corpus import Corpus, Note, load_corpus, parse_frontmatter, parse_wikilinks
 from .graph import Graph, analyze, build_graph, render_report
+from .insight import compute_insights, render_insights
 from .retrieval import BM25Retriever, Result, Retriever, tokenize
 
 __all__ = [
@@ -53,4 +54,7 @@ __all__ = [
     "build_graph",
     "analyze",
     "render_report",
+    # insight (L6) + renderer (L7)
+    "compute_insights",
+    "render_insights",
 ]
