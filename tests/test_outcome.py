@@ -64,6 +64,19 @@ def test_attribute_near_orphan_integrated():
     assert per_goal[0]["acted"] is True and per_goal[0]["realized"] == 3
 
 
+def test_attribute_removed_domain_not_acted():
+    # H1: a deleted/renamed domain must NOT score its goals as acted-on
+    prev = _snapshot(
+        goals=[{"id": "nearorphan:y", "type": "near_orphan", "domain": "y", "targets": ["y"]},
+               {"id": "sparse:ml", "type": "sparse_domain", "domain": "ml", "targets": ["ml"]}],
+        domains={"y": {"notes": 6, "orphans": 3, "near_orphans": 1},
+                 "ml": {"notes": 4, "orphans": 0, "near_orphans": 0}}, dom_edges={})
+    per_goal, by_type = outcome.attribute(prev, {}, {})   # both domains gone from current
+    assert all(r["acted"] is False for r in per_goal)
+    assert all(r["detail"] == "domain absent" for r in per_goal)
+    assert by_type["near_orphan"]["acted"] == 0
+
+
 def test_history_roundtrip(tmp_path):
     snap = _snapshot(goals=[], domains={"ml": {"notes": 3, "orphans": 0, "near_orphans": 0}}, dom_edges={})
     outcome.append_snapshot(tmp_path, snap)
@@ -134,3 +147,49 @@ def test_apply_and_load_overrides(tmp_path):
     assert self_tune.load_overrides(tmp_path) == {"bridge": 0.5}
     self_tune.reset(tmp_path)
     assert self_tune.load_overrides(tmp_path) == {}
+
+
+def _ignored_bridge_history():
+    goals = [
+        {"id": "sparse:ml", "type": "sparse_domain", "domain": "ml", "targets": ["ml"]},
+        {"id": "sparse:ml2", "type": "sparse_domain", "domain": "ml2", "targets": ["ml2"]},
+        {"id": "bridge:a|b", "type": "bridge", "targets": ["a", "b"]},
+        {"id": "bridge:c|d", "type": "bridge", "targets": ["c", "d"]},
+    ]
+    return [
+        _snapshot(goals, {"ml": {"notes": 4, "orphans": 0, "near_orphans": 0},
+                          "ml2": {"notes": 4, "orphans": 0, "near_orphans": 0}}, {"a|b": 0, "c|d": 0}, "d1"),
+        _snapshot(goals, {"ml": {"notes": 7, "orphans": 0, "near_orphans": 0},
+                          "ml2": {"notes": 6, "orphans": 0, "near_orphans": 0}}, {"a|b": 0, "c|d": 0}, "d2"),
+        _snapshot([], {"ml": {"notes": 10, "orphans": 0, "near_orphans": 0},
+                       "ml2": {"notes": 9, "orphans": 0, "near_orphans": 0}}, {"a|b": 0, "c|d": 0}, "d3"),
+    ]
+
+
+def test_self_tune_apply_is_idempotent(tmp_path):
+    # M1: re-applying against the SAME history must not ratchet the weights further
+    snaps = _ignored_bridge_history()
+    proposals, _ = self_tune.compute_proposals(snaps, {})
+    overrides = self_tune.apply_proposals(tmp_path, proposals, {})
+    proposals2, _ = self_tune.compute_proposals(snaps, overrides)   # same history, now-applied weights
+    assert proposals2 == []                                        # already at target → no further drift
+
+
+def test_self_tune_skips_unknown_type():
+    # M2: a goal type the roadmap doesn't weight is never proposed
+    snaps = [
+        _snapshot([{"id": "x:1", "type": "mystery", "domain": "m", "targets": ["m"]},
+                   {"id": "x:2", "type": "mystery", "domain": "m2", "targets": ["m2"]},
+                   {"id": "sparse:ml", "type": "sparse_domain", "domain": "ml", "targets": ["ml"]},
+                   {"id": "sparse:ml2", "type": "sparse_domain", "domain": "ml2", "targets": ["ml2"]}],
+                  {"m": {"notes": 1, "orphans": 0, "near_orphans": 0},
+                   "m2": {"notes": 1, "orphans": 0, "near_orphans": 0},
+                   "ml": {"notes": 4, "orphans": 0, "near_orphans": 0},
+                   "ml2": {"notes": 4, "orphans": 0, "near_orphans": 0}}, {}, "d1"),
+        _snapshot([], {"m": {"notes": 1, "orphans": 0, "near_orphans": 0},
+                       "m2": {"notes": 1, "orphans": 0, "near_orphans": 0},
+                       "ml": {"notes": 8, "orphans": 0, "near_orphans": 0},
+                       "ml2": {"notes": 8, "orphans": 0, "near_orphans": 0}}, {}, "d2"),
+    ]
+    proposals, _ = self_tune.compute_proposals(snaps, {})
+    assert all(p["type"] != "mystery" for p in proposals)

@@ -100,20 +100,24 @@ def attribute(prev_snapshot: dict, metrics: dict, dom_edges: dict):
         acted, realized, detail = False, 0, "unchanged"
         if t in ("sparse_domain", "alignment"):
             dom = g.get("domain") or ""
-            before = prev_domains.get(dom, {}).get("notes", 0)
-            after = metrics.get(dom, {}).get("notes", before)
-            realized = after - before
-            acted = realized > 0
-            detail = f"+{realized} notes" if acted else "not grown"
+            pd, cm = prev_domains.get(dom), metrics.get(dom)
+            if pd is None or cm is None:          # domain gone/renamed — not attributable
+                detail = "domain absent"
+            else:
+                realized = cm.get("notes", 0) - pd.get("notes", 0)
+                acted = realized > 0
+                detail = f"+{realized} notes" if acted else "not grown"
         elif t == "near_orphan":
             dom = g.get("domain") or ""
-            pd = prev_domains.get(dom, {})
-            before = pd.get("orphans", 0) + pd.get("near_orphans", 0)
-            cm = metrics.get(dom, {})
-            after = cm.get("orphans", 0) + cm.get("near_orphans", 0)
-            realized = before - after            # reduction is the win
-            acted = realized > 0
-            detail = f"-{realized} loose notes" if acted else "not integrated"
+            pd, cm = prev_domains.get(dom), metrics.get(dom)
+            if pd is None or cm is None:          # a vanished domain is NOT a successful integration
+                detail = "domain absent"
+            else:
+                before = pd.get("orphans", 0) + pd.get("near_orphans", 0)
+                after = cm.get("orphans", 0) + cm.get("near_orphans", 0)
+                realized = before - after         # reduction is the win
+                acted = realized > 0
+                detail = f"-{realized} loose notes" if acted else "not integrated"
         elif t == "bridge":
             targets = (g.get("targets") or []) + ["", ""]
             key = _edge_key(targets[0], targets[1])

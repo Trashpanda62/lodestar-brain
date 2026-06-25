@@ -80,15 +80,21 @@ def compute_proposals(history, overrides):
     current = current_weights(overrides)
     proposals = []
     for t, rate in sorted(signal.items()):
+        if t not in BASE_WEIGHTS:           # never propose a weight the roadmap will ignore
+            continue
         gap = rate - mean
         if abs(gap) < SIGNIFICANCE:
             continue
-        base = current.get(t, BASE_WEIGHTS.get(t, 1.0))
-        new = round(min(MAX_WEIGHT, max(MIN_WEIGHT, base + (MAX_DELTA if gap > 0 else -MAX_DELTA))), 4)
-        if new == base:
+        # Target is one bounded step from the BASE weight (not cumulative from the current
+        # override) so re-applying against the same history is idempotent — no ratcheting.
+        base = BASE_WEIGHTS[t]
+        target = round(min(MAX_WEIGHT, max(MIN_WEIGHT,
+                                           base + (MAX_DELTA if gap > 0 else -MAX_DELTA))), 4)
+        have = round(current.get(t, base), 4)
+        if target == have:                  # already at the target — nothing to propose
             continue
         proposals.append({
-            "type": t, "action_rate": round(rate, 3), "from": base, "to": new,
+            "type": t, "action_rate": round(rate, 3), "from": have, "to": target,
             "reason": f"acted on {rate:.0%} of {t} goals (vs {mean:.0%} avg) — "
                       f"{'raise' if gap > 0 else 'lower'} its weight",
         })
