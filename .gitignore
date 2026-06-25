@@ -24,3 +24,7 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Stray pytest basetemp dirs
+.pt/
+pytest-of-*/
